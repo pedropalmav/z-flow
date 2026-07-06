@@ -1,13 +1,3 @@
-const ACTIONS = [
-  { label: 'Turn Left', key: '←', idx: 0 },
-  { label: 'Turn Right', key: '→', idx: 1 },
-  { label: 'Forward', key: '↑', idx: 2 },
-  { label: 'Pickup', key: 'P', idx: 3 },
-  { label: 'Drop', key: 'D', idx: 4 },
-  { label: 'Toggle', key: 'Space', idx: 5 },
-  { label: 'Done', key: '↵', idx: 6 },
-]
-
 const panelStyle = {
   position: 'absolute',
   bottom: 16,
@@ -16,15 +6,17 @@ const panelStyle = {
   zIndex: 10,
   display: 'flex',
   alignItems: 'center',
+  justifyContent: 'center',
+  flexWrap: 'wrap',
   gap: 4,
   padding: '6px 10px',
+  maxWidth: 'calc(100vw - 32px)',
   background: 'var(--bg-surface)',
   backdropFilter: 'blur(8px)',
   WebkitBackdropFilter: 'blur(8px)',
   border: '1px solid var(--border)',
   borderRadius: 8,
   boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-  whiteSpace: 'nowrap',
 }
 
 const actionBtnStyle = {
@@ -71,7 +63,7 @@ const dividerStyle = {
   flexShrink: 0,
 }
 
-export function ActionPanel({ onAction, onReset }) {
+export function ActionPanel({ actions, onAction, onReset, resetShortcut = 'R' }) {
   return (
     <div style={panelStyle}>
       <button
@@ -82,12 +74,16 @@ export function ActionPanel({ onAction, onReset }) {
         onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
       >
         <span>Reset</span>
-        <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontFamily: 'monospace' }}>R</span>
+        {resetShortcut && (
+          <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+            {resetShortcut}
+          </span>
+        )}
       </button>
 
       <div style={dividerStyle} />
 
-      {ACTIONS.map((a) => (
+      {actions.map((a) => (
         <button
           key={a.idx}
           style={actionBtnStyle}
