@@ -17,6 +17,7 @@ import { StateNode } from './components/StateNode'
 import { TransitionEdge } from './components/TransitionEdge'
 import { SimilarityEdge } from './components/SimilarityEdge'
 import { ActionPanel } from './components/ActionPanel'
+import { getActionSet, buildKeyMap } from './lib/actionSets'
 import { StochPanel } from './components/StochPanel'
 import { ComparisonPanel } from './components/ComparisonPanel'
 import { Toolbar } from './components/Toolbar'
@@ -70,16 +71,6 @@ function getOptimalHandles(srcPos, tgtPos) {
     : { sourceHandle: 's-top',    targetHandle: 't-bottom' }
 }
 
-const KEY_TO_ACTION = {
-  ArrowLeft: 0,
-  ArrowRight: 1,
-  ArrowUp: 2,
-  p: 3,
-  d: 4,
-  ' ': 5,
-  Enter: 6,
-}
-
 const FOCUS_BASE_RADIUS = 200
 const FOCUS_RADIUS_SPREAD = 320
 const FOCUS_NODE_SPACING = 150
@@ -114,6 +105,11 @@ function Flow({ theme, onThemeToggle, onHome }) {
   const [metadata, setMetadata] = useState(null)
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   const [compareNodeId, setCompareNodeId] = useState(null)
+
+  // Control scheme is chosen from the connected env's metadata (Crafter vs
+  // MiniGrid); until metadata arrives, getActionSet falls back to MiniGrid.
+  const actionSet = useMemo(() => getActionSet(metadata?.env), [metadata])
+  const keyToAction = useMemo(() => buildKeyMap(actionSet), [actionSet])
 
   // Live mode
   const [connected, setConnected] = useState(false)
@@ -291,10 +287,14 @@ function Flow({ theme, onThemeToggle, onHome }) {
     if (!connected) return
     const handleKey = (e) => {
       if (e.target.tagName === 'INPUT') return
-      const idx = KEY_TO_ACTION[e.key]
+      // Env action keys take priority over global shortcuts and consume the
+      // event, so a key that is an action in this env (e.g. 'r' = place_stone
+      // in Crafter) never also triggers reset/fullscreen.
+      const idx = keyToAction[e.key]
       if (idx !== undefined) {
         e.preventDefault()
         sendAction(idx)
+        return
       }
       if (e.key === 'Escape') { setSelectedNodeId(null); setCompareNodeId(null); setObsFullscreen(false) }
       if (e.key === 'r') resetEpisode()
@@ -302,7 +302,7 @@ function Flow({ theme, onThemeToggle, onHome }) {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [connected, sendAction, resetEpisode])
+  }, [connected, keyToAction, sendAction, resetEpisode])
 
   // Escape closes panels in file mode too
   useEffect(() => {
@@ -386,7 +386,12 @@ function Flow({ theme, onThemeToggle, onHome }) {
       />
 
       {connected && (
-        <ActionPanel onAction={sendAction} onReset={resetEpisode} />
+        <ActionPanel
+          actions={actionSet.actions}
+          onAction={sendAction}
+          onReset={resetEpisode}
+          resetShortcut={actionSet.resetShortcut}
+        />
       )}
 
       <StochPanel node={selectedNode} onClose={() => { setSelectedNodeId(null); setCompareNodeId(null) }} />
