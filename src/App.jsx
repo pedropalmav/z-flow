@@ -18,6 +18,7 @@ import { TransitionEdge } from './components/TransitionEdge'
 import { SimilarityEdge } from './components/SimilarityEdge'
 import { ActionPanel } from './components/ActionPanel'
 import { StochPanel } from './components/StochPanel'
+import { GoalPanel } from './components/GoalPanel'
 import { ComparisonPanel } from './components/ComparisonPanel'
 import { Toolbar } from './components/Toolbar'
 import { ClusterView } from './components/ClusterView'
@@ -123,6 +124,8 @@ function Flow({ theme, onThemeToggle, onHome }) {
   const [currentStep, setCurrentStep] = useState(null)
   const [currentNodeId, setCurrentNodeId] = useState(null)
   const [obsFullscreen, setObsFullscreen] = useState(false)
+  const [goalImage, setGoalImage] = useState(null)
+  const [goalDir, setGoalDir] = useState(0)
 
   // Always-current refs so the layout effect never reads stale closures
   const nodesRef = useRef(nodes)
@@ -213,6 +216,7 @@ function Flow({ theme, onThemeToggle, onHome }) {
       setCurrentStep(null)
       setCurrentNodeId(null)
       setObsFullscreen(false)
+      setGoalImage(null)
     }
     ws.onerror = (e) => console.error('[z-flow] WebSocket error', e)
 
@@ -221,6 +225,12 @@ function Flow({ theme, onThemeToggle, onHome }) {
 
       if (msg.type === 'metadata') {
         setMetadata(msg.metadata)
+        return
+      }
+
+      if (msg.type === 'goal') {
+        setGoalImage(msg.image_b64)
+        setGoalDir(msg.direction)
         return
       }
 
@@ -269,6 +279,13 @@ function Flow({ theme, onThemeToggle, onHome }) {
   const sendAction = useCallback((actionIdx) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'action', action_idx: actionIdx }))
+    }
+  }, [])
+
+  const sendGoalDir = useCallback((dir) => {
+    setGoalDir(dir)  // optimistic; backend confirms via the 'goal' message
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'set_goal_dir', dir }))
     }
   }, [])
 
@@ -390,6 +407,8 @@ function Flow({ theme, onThemeToggle, onHome }) {
       )}
 
       <StochPanel node={selectedNode} onClose={() => { setSelectedNodeId(null); setCompareNodeId(null) }} />
+
+      {connected && <GoalPanel image={goalImage} dir={goalDir} onDirChange={sendGoalDir} />}
 
       <ComparisonPanel
         stateA={toComparisonState(selectedNode)}
