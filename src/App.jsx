@@ -18,6 +18,7 @@ import { TransitionEdge } from './components/TransitionEdge'
 import { SimilarityEdge } from './components/SimilarityEdge'
 import { ActionPanel } from './components/ActionPanel'
 import { StochPanel } from './components/StochPanel'
+import { RewardChart } from './components/RewardChart'
 import { ComparisonPanel } from './components/ComparisonPanel'
 import { Toolbar } from './components/Toolbar'
 import { ClusterView } from './components/ClusterView'
@@ -123,6 +124,7 @@ function Flow({ theme, onThemeToggle, onHome }) {
   const [currentStep, setCurrentStep] = useState(null)
   const [currentNodeId, setCurrentNodeId] = useState(null)
   const [obsFullscreen, setObsFullscreen] = useState(false)
+  const [rewardHistory, setRewardHistory] = useState([])
 
   // Always-current refs so the layout effect never reads stale closures
   const nodesRef = useRef(nodes)
@@ -205,7 +207,10 @@ function Flow({ theme, onThemeToggle, onHome }) {
     const ws = new WebSocket(url)
     wsRef.current = ws
 
-    ws.onopen = () => setConnected(true)
+    ws.onopen = () => {
+      setConnected(true)
+      setRewardHistory([])
+    }
     ws.onclose = () => {
       setConnected(false)
       wsRef.current = null
@@ -213,6 +218,7 @@ function Flow({ theme, onThemeToggle, onHome }) {
       setCurrentStep(null)
       setCurrentNodeId(null)
       setObsFullscreen(false)
+      setRewardHistory([])
     }
     ws.onerror = (e) => console.error('[z-flow] WebSocket error', e)
 
@@ -230,6 +236,7 @@ function Flow({ theme, onThemeToggle, onHome }) {
         if (imgB64) setCurrentImage(imgB64)
         setCurrentStep(stoch_entry.timestep)
         setCurrentNodeId(node_id)
+        setRewardHistory((prev) => [...prev, { t: stoch_entry.timestep, reward: stoch_entry.reward }])
 
         setNodes((prev) => {
           const cleared = prev.map((n) =>
@@ -281,6 +288,7 @@ function Flow({ theme, onThemeToggle, onHome }) {
     setCurrentStep(null)
     setCurrentNodeId(null)
     setObsFullscreen(false)
+    setRewardHistory([])
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'reset' }))
     }
@@ -390,6 +398,10 @@ function Flow({ theme, onThemeToggle, onHome }) {
       )}
 
       <StochPanel node={selectedNode} onClose={() => { setSelectedNodeId(null); setCompareNodeId(null) }} />
+
+      {connected && rewardHistory.length > 0 && (
+        <RewardChart data={rewardHistory} currentStep={currentStep} shifted={!!selectedNodeId} />
+      )}
 
       <ComparisonPanel
         stateA={toComparisonState(selectedNode)}
